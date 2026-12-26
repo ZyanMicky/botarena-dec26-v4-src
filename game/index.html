@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BotArena v4 — replayable sealed-bid duel arena</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #0b0e1a; color: #e8ecff;
+    font-family: "Segoe UI", system-ui, -apple-system, Arial, sans-serif; overflow: hidden; }
+  #app { height: 100vh; display: flex; flex-direction: column; padding: 6px 10px; gap: 5px;
+    background: radial-gradient(1100px 500px at 20% -10%, #1d2a5e 0%, #0b0e1a 55%),
+                radial-gradient(900px 420px at 95% 110%, #3a1450 0%, #0b0e1a 55%); }
+  header { display: flex; align-items: center; gap: 12px; min-height: 26px; }
+  .logo { font-size: 21px; font-weight: 900; letter-spacing: .4px; white-space: nowrap; }
+  .logo b { color: #ffd23f; } .logo span { color: #7dd3fc; }
+  .subtitle { font-size: 10.5px; color: #aab4e8; line-height: 1.25; }
+  nav { margin-left: auto; display: flex; gap: 5px; }
+  nav button, .btn { background: #1a2145; color: #cfd7ff; border: 1px solid #39468a; border-radius: 7px;
+    padding: 5px 11px; font-size: 12px; font-weight: 700; cursor: pointer; }
+  nav button.on { background: #ffd23f; color: #191200; border-color: #ffd23f; }
+  .btn:hover, nav button:hover { filter: brightness(1.2); }
+  .seedbanner { display: flex; align-items: baseline; gap: 14px; background: #101736cc;
+    border: 1px solid #39468a; border-radius: 9px; padding: 1px 14px 3px; white-space: nowrap; overflow: hidden; }
+  .seedbanner .lbl { font-size: 11px; font-weight: 800; color: #7dd3fc; letter-spacing: 1.5px; }
+  .seedbanner .big { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    font-size: 47px; font-weight: 800; line-height: 1.02; color: #fff; }
+  .seedbanner .big em { font-style: normal; color: #ffd23f; }
+  .seedbanner .ok { margin-left: auto; font-size: 12px; font-weight: 800; color: #4ade80; text-align: right; line-height: 1.3; }
+  main { flex: 1; min-height: 0; }
+  .screen { height: 100%; display: none; }
+  .screen.on { display: block; }
+  .grid3 { display: grid; grid-template-columns: 272px 1fr 272px; gap: 7px; height: 100%; }
+  .panel { background: #121a3acc; border: 1px solid #2e3a7d; border-radius: 10px; padding: 7px 10px;
+    min-height: 0; overflow: hidden; }
+  .panel h3 { font-size: 11px; letter-spacing: 1.4px; color: #7dd3fc; text-transform: uppercase; margin-bottom: 4px; }
+  .botname { font-size: 24px; font-weight: 900; line-height: 1.05; }
+  .botstyle { font-size: 11px; font-weight: 800; color: #ffd23f; text-transform: uppercase; letter-spacing: .8px; }
+  .tagline { font-size: 11.5px; color: #b9c2f2; line-height: 1.3; min-height: 26px; margin-top: 2px; }
+  .scorebig { font-size: 30px; font-weight: 900; line-height: 1; }
+  .scorebig small { font-size: 12px; color: #aab4e8; font-weight: 700; }
+  .capbar { display: flex; gap: 2px; margin: 4px 0 2px; }
+  .capbar i { flex: 1; height: 13px; border-radius: 2px; background: #232c5e; }
+  .capbar i.full { background: linear-gradient(180deg, #38bdf8, #2563eb); }
+  .capbar i.fullB { background: linear-gradient(180deg, #f472b6, #db2777); }
+  .kv { display: flex; justify-content: space-between; font-size: 11.5px; color: #b9c2f2; padding: 1.5px 0; }
+  .kv b { color: #fff; }
+  .ordercard { text-align: center; background: linear-gradient(160deg, #1e2a66, #141c48);
+    border: 1px solid #4656b8; border-radius: 11px; padding: 6px 8px; }
+  .ordercard .ord { font-size: 12px; font-weight: 800; letter-spacing: 1.2px; color: #7dd3fc; }
+  .ordernums { display: flex; justify-content: center; gap: 20px; margin-top: 1px; }
+  .ordernums div { font-size: 11px; color: #aab4e8; font-weight: 700; }
+  .ordernums b { display: block; font-size: 26px; color: #fff; line-height: 1.05; }
+  .bids { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: stretch; margin-top: 6px; }
+  .bidbox { border-radius: 10px; padding: 5px 8px; text-align: center; border: 1px solid #2e3a7d; background: #0e1433; }
+  .bidbox.win { border-color: #4ade80; background: #0d2b1d; box-shadow: 0 0 0 1px #4ade80 inset; }
+  .bidbox .who { font-size: 11px; font-weight: 800; color: #aab4e8; }
+  .bidbox .amt { font-size: 28px; font-weight: 900; line-height: 1.05; }
+  .bidbox .note { font-size: 10.5px; color: #b9c2f2; }
+  .vs { align-self: center; font-weight: 900; color: #ffd23f; font-size: 15px; }
+  .why { margin-top: 5px; font-size: 12.5px; font-weight: 700; text-align: center; color: #e8ecff;
+    background: #101736; border: 1px dashed #4656b8; border-radius: 8px; padding: 4px 8px; }
+  .why b { color: #4ade80; }
+  .seqgrid { display: grid; grid-template-columns: repeat(30, 1fr); gap: 2px; margin-top: 5px; }
+  .seqgrid i { height: 12px; border-radius: 3px; background: #232c5e; font-size: 8px; font-style: normal;
+    display: flex; align-items: center; justify-content: center; color: #dbe2ff; font-weight: 700; }
+  .seqgrid i.a { background: #2563eb; } .seqgrid i.b { background: #db2777; }
+  .seqgrid i.none { background: #39406e; color: #8b94c9; }
+  .seqgrid i.cur { outline: 2px solid #ffd23f; }
+  .controls { display: flex; gap: 5px; align-items: center; margin-top: 6px; flex-wrap: wrap; }
+  .controls select, .controls input { background: #0e1433; color: #e8ecff; border: 1px solid #39468a;
+    border-radius: 6px; padding: 4px 5px; font-size: 11.5px; font-weight: 700; }
+  .controls input { width: 92px; }
+  .rules { font-size: 10.8px; color: #aab4e8; line-height: 1.35; }
+  .rules b { color: #ffd23f; }
+  .botchips { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; margin-top: 5px; }
+  .chip { background: #121a3acc; border: 1px solid #2e3a7d; border-radius: 7px; padding: 3px 6px;
+    font-size: 10px; line-height: 1.25; color: #aab4e8; }
+  .chip b { color: #fff; font-size: 11px; display: block; }
+  .chip.hot { border-color: #ffd23f; }
+  table { width: 100%; border-collapse: collapse; font-size: 11.3px; }
+  th { color: #7dd3fc; text-align: right; font-size: 10px; letter-spacing: .6px; padding: 2px 3px; }
+  th:first-child, td:first-child { text-align: left; }
+  td { padding: 2.3px 3px; text-align: right; border-top: 1px solid #232c5e; color: #dbe2ff; white-space: nowrap; }
+  td b { color: #fff; }
+  tr.top td { background: #16225c; }
+  .form i { font-style: normal; font-weight: 900; font-size: 10px; padding: 0 2.5px; border-radius: 3px; margin-left: 1px; }
+  .form .W { background: #14532d; color: #4ade80; } .form .D { background: #3f3f46; color: #d4d4d8; }
+  .form .L { background: #4c0519; color: #fb7185; }
+  .heat { display: grid; gap: 1.5px; }
+  .heat i { height: 17.5px; border-radius: 2.5px; font-size: 8.6px; font-style: normal; font-weight: 800;
+    display: flex; align-items: center; justify-content: center; color: #0b0e1a; }
+  .heat i.h0 { background: #2a3160; color: #7780b8; } .heat i.h1 { background: #155e75; color: #a5f3fc; }
+  .heat i.h3 { background: #0e7490; color: #ecfeff; } .heat i.h4 { background: #22c55e; }
+  .heat i.h6 { background: #ffd23f; } .heat i.diag { background: transparent; }
+  .heat .hl { background: transparent; color: #aab4e8; font-size: 8.8px; justify-content: flex-end; padding-right: 2px; }
+  .tie { background: #0e1433; border: 1px solid #2e3a7d; border-radius: 8px; padding: 6px 8px; margin-bottom: 5px;
+    font-size: 12px; display: flex; justify-content: space-between; }
+  .tie b.win { color: #4ade80; } .tie .lbl { color: #7dd3fc; font-weight: 800; font-size: 10.5px; }
+  .champion { text-align: center; background: linear-gradient(160deg, #4a3800, #241c02);
+    border: 1px solid #ffd23f; border-radius: 10px; padding: 6px; }
+  .champion .name { font-size: 24px; font-weight: 900; color: #ffd23f; line-height: 1.1; }
+  .loglist { font-family: ui-monospace, Consolas, monospace; font-size: 10.3px; line-height: 1.5; color: #b9c2f2; }
+  .loglist div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 4px; border-radius: 3px; }
+  .loglist div.cur { background: #2a356e; color: #fff; }
+  .loglist .h { color: #ffd23f; }
+  .slider { margin: 7px 0; }
+  .slider label { display: flex; justify-content: space-between; font-size: 11.5px; font-weight: 700; color: #cfd7ff; }
+  .slider label b { color: #ffd23f; }
+  .slider input { width: 100%; accent-color: #ffd23f; height: 16px; }
+  .presets { display: flex; gap: 4px; flex-wrap: wrap; margin: 4px 0; }
+  .presets button { background: #1a2145; color: #cfd7ff; border: 1px solid #39468a; border-radius: 20px;
+    padding: 3px 9px; font-size: 10.8px; font-weight: 700; cursor: pointer; }
+  textarea { width: 100%; background: #0a0f28; color: #a5f3fc; border: 1px solid #2e3a7d; border-radius: 7px;
+    font-family: ui-monospace, Consolas, monospace; font-size: 9.3px; padding: 4px 6px; resize: none; }
+  pre.code { background: #0a0f28; border: 1px solid #2e3a7d; border-radius: 7px; padding: 5px 7px;
+    font-family: ui-monospace, Consolas, monospace; font-size: 9.8px; line-height: 1.4; color: #c4b5fd;
+    white-space: pre-wrap; }
+  .pass { color: #4ade80; font-weight: 900; } .fail { color: #fb7185; font-weight: 900; }
+  .statrow { display: flex; gap: 6px; }
+  .stat { flex: 1; text-align: center; background: #0e1433; border: 1px solid #2e3a7d; border-radius: 8px; padding: 4px 2px; }
+  .stat b { display: block; font-size: 19px; color: #fff; line-height: 1.1; }
+  .stat span { font-size: 9.6px; color: #aab4e8; font-weight: 700; letter-spacing: .5px; }
+  input[type=range].step { flex: 1; accent-color: #ffd23f; }
+  .small { font-size: 10.8px; color: #aab4e8; line-height: 1.35; }
+  .small b { color: #fff; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script type="module" src="./src/app-arena-ui.js"></script>
+</body>
+</html>
